@@ -1,0 +1,6 @@
+{
+  "appId": "com.vocarun.app",
+  "appName": "보카런",
+  "webDir": "www",
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}
