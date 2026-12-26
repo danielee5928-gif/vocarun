@@ -121,9 +121,31 @@ function newsCard(){return NATIVE?`<div class="card" onclick="art=-2;nk=null;pk=
 function newsHtml(){const bk=`<button class="ghost" style="width:auto;padding:8px 14px;margin-bottom:10px" onclick="${nk==null?"art=null":"nk=null;pk=null"};render()">← 목록</button>`;
  if(LD||(NW===null&&!NE))return bk+`<p class="sub">불러오는 중…</p>`;
  if(NE)return bk+`<div class="card">${NE}</div><button onclick="newsLoad()">다시 시도</button>`;
- if(nk==null)return bk+`<h1>코리아헤럴드</h1>`+NW.map((n,i)=>`<div class="card" onclick="nk=${i};pk=null;render()"><b>${esc(n.t)}</b></div>`).join("")+`<button class="ghost" onclick="newsLoad()">새로 고침</button>`;
+ if(nk==null)return bk+`<h1>코리아헤럴드</h1>`+NW.map((n,i)=>`<div class="card" onclick="nk=${i};pk=null;render();trLoad(${i})"><b>${esc(n.t)}</b></div>`).join("")+`<button class="ghost" onclick="newsLoad()">새로 고침</button>`;
  const n=NW[nk],tx=s=>esc(s).split(/([A-Za-z’']+)/).map(t=>{const d=/^[A-Za-z’']+$/.test(t)?look(t):null;return d?`<span class="g" onclick="pw('${d[0]}')">${t}</span>`:t}).join(""),w=pk&&look(pk);
- return bk+`<div class="card"><h1 style="margin-top:0">${tx(n.t)}</h1><p style="line-height:1.8;font-size:17px">${tx(n.d)}</p></div>`+(w?`<div class="card ctr"><div class="mean">${w[0]}</div><div>${w[1]}</div><button class="ghost" style="margin-top:10px" onclick="S.wr['${w[0]}']=(S.wr['${w[0]}']||0)+1;save();toast('오답노트에 담았어요')">오답노트에 담기</button></div>`:"")+`<button onclick="openLink(${nk})">원문 보기</button>`}
+ return bk+`<div class="card"><h1 style="margin-top:0">${tx(n.t)}</h1><p style="line-height:1.8;font-size:17px">${tx(n.d)}</p><div class="row"><button class="ghost" onclick="speak(NW[nk].t)">🔊 제목 듣기</button><button class="ghost" onclick="speak(NW[nk].d)">🔊 요약 듣기</button></div></div>${trHtml(n)}`+(w?`<div class="card ctr"><div class="mean">${w[0]}</div><div>${w[1]}</div><button class="ghost" style="margin-top:10px" onclick="S.wr['${w[0]}']=(S.wr['${w[0]}']||0)+1;save();toast('오답노트에 담았어요')">오답노트에 담기</button></div>`:"")+`<button onclick="openLink(${nk})">원문 보기</button>`}
+const GL=()=>S.goal||10;
+function setGoal(v){v=Math.max(1,Math.min(500,parseInt(v)||10));S.goal=v;save();render()}
+const qa=s=>esc(s).replace(/"/g,"&quot;");
+function unesc(s){const t=document.createElement("textarea");t.innerHTML=s;return t.value}
+async function tr(text){text=(text||"").trim();if(!text)return"";
+ const parts=text.match(/[^.!?]+[.!?]*\s*/g)||[text],ch=[];let cur="";
+ for(let p of parts){while(p.length>450){if(cur){ch.push(cur);cur=""}ch.push(p.slice(0,450));p=p.slice(450)}
+  if((cur+p).length>450){ch.push(cur);cur=p}else cur+=p}
+ if(cur.trim())ch.push(cur);
+ const out=[];for(const c of ch){if(!c.trim())continue;
+  const r=await fetch("https://api.mymemory.translated.net/get?langpair=en|ko&q="+encodeURIComponent(c.trim()));
+  const j=await r.json();const t=(j.responseData||{}).translatedText||"";
+  if(!t||/MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(t))throw new Error("limit");
+  out.push(unesc(t))}
+ return out.join(" ")}
+async function trLoad(i,f){const n=NW&&NW[i];if(!n||(n.kt&&!f))return;n.kerr=0;n.kt="";render();
+ try{n.kt=(await tr(n.t))||"(번역 없음)";n.kd=await tr(n.d)}catch(e){n.kerr=1;n.kt=""}render()}
+function trHtml(n){if(n.kerr)return`<div class="card"><p>번역에 실패했어요. 오늘 무료 번역 한도를 넘었거나 인터넷이 불안정할 수 있어요.</p><button class="ghost" onclick="trLoad(nk,true)">다시 번역</button></div>`;
+ if(!n.kt)return`<div class="card"><p class="sub">번역 중…</p></div>`;
+ return`<div class="card"><div class="sub">한글 번역 (자동 번역)</div><b>${esc(n.kt)}</b><p style="line-height:1.7">${esc(n.kd||"")}</p></div>`}
+function exBox(t){if(!t)return"";const k=(S.trc||{})[t];return k?`<div class="sub ctr" style="margin:4px 0 8px">${esc(k)}</div>`:`<div class="ctr"><button class="ghost" style="width:auto;padding:2px 14px;margin:4px 0 8px" data-t="${qa(t)}" onclick="exTr(this.dataset.t)">예문 뜻 보기</button></div>`}
+async function exTr(t){toast("번역 중…");try{const k=await tr(t);if(!k)throw 0;S.trc=S.trc||{};S.trc[t]=k;save()}catch(e){toast("번역에 실패했어요. 인터넷 연결이나 오늘 무료 한도를 확인해 주세요.")}render()}
 let nt="seen",rv=false;
 function review(){if(!W.some(w=>S.wr[w[0]]))return toast("오답이 없어요");rv=true;tab="quiz";mk();render()}
 function noteHtml(){const seen=W.filter(w=>S.box[w[0]]).sort((a,b)=>S.box[a[0]]-S.box[b[0]]),wr=W.filter(w=>S.wr[w[0]]),list=nt=="seen"?seen:wr;
@@ -134,7 +156,7 @@ W.push(
 ["software","소프트웨어","Update your software today.",0,"IT"],["download","내려받다","Download the file here.",0,"IT"],["password","비밀번호","Never share your password.",0,"IT"],["website","웹사이트","Visit our website for details.",0,"IT"],["network","네트워크","The network is down.",0,"IT"],["update","업데이트","There is a new update.",0,"IT"],["battery","배터리","My battery is almost dead.",0,"IT"],["screen","화면","The screen is too bright.",0,"IT"],["install","설치하다","Install the app first.",0,"IT"],["login","로그인","I forgot my login details.",0,"IT"],["data","자료","We store data in the cloud.",0,"IT"],["server","서버","The server is not responding.",0,"IT"],["upload","올리다","Upload your photo here.",0,"IT"],["browser","브라우저","Open the page in a browser.",0,"IT"],["device","기기","This device supports voice input.",0,"IT"]);
 let art=null,gk=null,ko=false;
 function gl(k){gk=k;speak(k);render()}
-function dailyHtml(){const n=Math.floor(Date.now()/864e5);return `<div class="card"><div class="sub" style="margin-bottom:6px">📌 오늘의 추천 단어</div>`+[0,1,2].map(k=>{const w=W[(n*3+k*7)%W.length];return `<div style="padding:8px 0;border-top:1px solid var(--bd)"><b style="font-size:18px">${w[0]}</b> <span class="sub">${w[1]}</span> <button class="ghost" style="width:auto;padding:2px 10px;float:right" onclick="speak('${w[0]}')">🔊</button><div class="sub">${w[2]}</div></div>`}).join("")+`</div>`}
+function dailyHtml(){const n=Math.floor(Date.now()/864e5);return `<div class="card"><div class="sub" style="margin-bottom:6px">📌 오늘의 추천 단어</div>`+[0,1,2].map(k=>{const w=W[(n*3+k*7)%W.length];return `<div style="padding:8px 0;border-top:1px solid var(--bd)"><b style="font-size:18px">${w[0]}</b> <span class="sub">${w[1]}</span> <button class="ghost" style="width:auto;padding:2px 10px;float:right" onclick="speak('${w[0]}')">🔊</button><div class="sub">${w[2]}${w[2]?` <button class="ghost" style="width:auto;padding:0 8px;font-size:13px" data-t="${qa(w[2])}" onclick="speak(this.dataset.t)">🔊</button>`:""}${exBox(w[2])}</div></div>`}).join("")+`</div>`}
 const LV=["","초급","중급","고급"];
 let S={lv:1,box:{},wr:{},streak:0,last:"",today:0,date:""};
 try{Object.assign(S,JSON.parse(localStorage.getItem("voca")||"{}"))}catch(e){}
@@ -160,7 +182,7 @@ function render(){
  let h="";
  if(tab=="home"){
   h=`<h1>보카런 🔥 ${streak}일 연속</h1>
-  <div class="card"><div class="sub">오늘의 목표 (10단어)</div><div class="stat">${Math.min(today,10)} / 10</div><div class="bar"><i style="width:${Math.min(today,10)*10}%"></i></div></div>
+  <div class="card"><div class="sub">오늘의 목표 <input type="number" min="1" max="500" value="${GL()}" onchange="setGoal(this.value)" style="width:72px;margin:0 6px;padding:4px 6px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit"> 단어</div><div class="stat">${Math.min(today,GL())} / ${GL()}</div><div class="bar"><i style="width:${Math.min(today/GL(),1)*100}%"></i></div></div>
   ${dailyHtml()}<div class="card"><div class="sub" style="margin-bottom:8px">레벨 선택</div><div class="row">${[1,2,3].map(l=>`<button class="chip ${S.lv==l?"on":""}" onclick="setLv(${l})">${l}단계</button>`).join("")}</div><div style="display:none">${["수능","토익","여행","회화","건강","IT","필수1000","필수2000","필수3000","필수4000","필수5000"].map(b=>`<button class="chip ${S.lv==b?"on":""}" onclick="setLv('${b}')">${b}</button>`).join("")}</div>
   <p class="sub">${S.lv}단계 (${["","기초 · 여행 · 건강 · IT","중급 · 회화 · 토익 · 수능","고급 · 심화"][S.lv]}) 마스터 ${mast} / ${lvW.length}</p></div>
   <div class="row"><button onclick="go('study')">카드 학습</button><button class="ghost" onclick="go('quiz')">퀴즈</button></div><div class="row" style="margin-top:8px"><button class="ghost" onclick="go('fill')">빈칸 채우기</button><button class="ghost" onclick="go('read')">뉴스·칼럼</button></div>`;
@@ -181,7 +203,7 @@ function render(){
   }else if(tab=="study"){
    h=p+`<div class="card"><div class="sub ctr">${i+1} / ${Q.length} · 숙련도 ${S.box[w[0]]||0}/5</div><div class="big">${w[0]}</div>
    <div class="ctr"><button class="ghost" style="width:auto;padding:8px 16px" onclick="speak('${w[0]}')">🔊 발음 듣기</button></div>
-   ${show?`<div class="mean">${w[1]}</div><p class="sub ctr">${w[2]}</p>`:`<div style="height:80px"></div>`}</div>
+   ${show?`<div class="mean">${w[1]}</div><p class="sub ctr">${w[2]}${w[2]?` <button class="ghost" style="width:auto;padding:2px 10px" data-t="${qa(w[2])}" onclick="speak(this.dataset.t)">🔊</button>`:""}</p>${exBox(w[2])}`:`<div style="height:80px"></div>`}</div>
    ${show?`<div class="row"><button class="no" onclick="ans(false)">몰라요</button><button class="ok" onclick="ans(true)">알아요</button></div>`:`<button onclick="show=true;speak('${w[0]}');render()">뜻 보기</button>`}`;
   }else{
    if(!w._o){w._o=[w[1],...W.filter(x=>x[0]!=w[0]).sort(()=>Math.random()-.5).slice(0,3).map(x=>x[1])].sort(()=>Math.random()-.5)}
